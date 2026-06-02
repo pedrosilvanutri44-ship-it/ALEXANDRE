@@ -1,14 +1,13 @@
-import React, { useState } from 'react';
-import { Target, TrendingUp, Settings, ChevronRight, Fuel, Calculator, Edit2, Check, X, Plus, Trash2, Calendar, DownloadCloud, Wrench, Upload, FileText, Users, Download } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Target, TrendingUp, Settings, ChevronRight, Fuel, Calculator, Edit2, Check, X, Plus, Trash2, Calendar, Wrench, Upload, FileText, Users, Download, Smartphone, MapPin, Image, Clock, Tag, LogOut } from 'lucide-react';
 import { cn } from '../lib/utils';
-import { useStore } from '../store';
+import { useStore, DEFAULT_CITIES, DEFAULT_NEIGHBORHOODS } from '../store';
 import { startOfMonth, endOfMonth, isSameDay, isWithinInterval, parseISO, format, startOfWeek, endOfWeek, eachWeekOfInterval, subMonths } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { motion, AnimatePresence } from 'motion/react';
-import { rawClientsData } from '../initialData';
 import { v4 as uuidv4 } from 'uuid';
 
-export function Menu() {
+export function Menu({ onLogout }: { onLogout?: () => void }) {
   const [activeSection, setActiveSection] = useState<'metas' | 'comissao' | 'config' | 'gasolina' | 'manutencao' | 'resumo' | null>(null);
 
   if (activeSection === 'metas') return <MetasView onBack={() => setActiveSection(null)} />;
@@ -28,6 +27,21 @@ export function Menu() {
       <MenuButton icon={<Fuel className="text-rose-500" />} label="Gastos com Gasolina" onClick={() => setActiveSection('gasolina')} />
       <MenuButton icon={<Wrench className="text-orange-500" />} label="Manutenção de Carro" onClick={() => setActiveSection('manutencao')} />
       <MenuButton icon={<Settings className="text-slate-500" />} label="Configurações" onClick={() => setActiveSection('config')} />
+      
+      {onLogout && (
+        <div className="pt-2 border-t border-slate-100 mt-4">
+          <button 
+            onClick={onLogout} 
+            className="w-full bg-rose-50 hover:bg-rose-100 p-4 rounded-2xl border border-rose-100/50 flex items-center justify-between active:scale-[0.98] transition-all"
+          >
+            <div className="flex items-center gap-4">
+              <div className="p-3 bg-white rounded-xl text-rose-500 shadow-sm"><LogOut className="w-5 h-5" /></div>
+              <span className="font-extrabold text-rose-700 text-sm">Sair do Aplicativo</span>
+            </div>
+            <ChevronRight className="w-5 h-5 text-rose-300" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -64,9 +78,11 @@ function GasolinaView({ onBack }: { onBack: () => void }) {
   const [amount, setAmount] = useState('');
   
   const today = new Date();
+  const currentYearMonth = format(today, 'yyyy-MM');
+  const todayStr = format(today, 'yyyy-MM-dd');
   const monthEntries = fuelEntries
-    .filter(f => isWithinInterval(parseISO(f.date), { start: startOfMonth(today), end: endOfMonth(today) }))
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    .filter(f => f.date.startsWith(currentYearMonth))
+    .sort((a, b) => b.date.localeCompare(a.date));
     
   const total = monthEntries.reduce((sum, f) => sum + f.amount, 0);
 
@@ -74,7 +90,7 @@ function GasolinaView({ onBack }: { onBack: () => void }) {
     e.preventDefault();
     if (!amount || isNaN(Number(amount.replace(',', '.')))) return alert('Valor inválido!');
     
-    addFuelEntry(Number(amount.replace(',', '.')), today.toISOString().split('T')[0]);
+    addFuelEntry(Number(amount.replace(',', '.')), todayStr);
     setIsAdding(false);
     setAmount('');
   };
@@ -175,9 +191,11 @@ function ManutencaoView({ onBack }: { onBack: () => void }) {
   const [description, setDescription] = useState('');
   
   const today = new Date();
+  const currentYearMonth = format(today, 'yyyy-MM');
+  const todayStr = format(today, 'yyyy-MM-dd');
   const monthEntries = maintenanceEntries
-    .filter(f => isWithinInterval(parseISO(f.date), { start: startOfMonth(today), end: endOfMonth(today) }))
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    .filter(f => f.date.startsWith(currentYearMonth))
+    .sort((a, b) => b.date.localeCompare(a.date));
     
   const total = monthEntries.reduce((sum, f) => sum + f.amount, 0);
 
@@ -186,7 +204,7 @@ function ManutencaoView({ onBack }: { onBack: () => void }) {
     if (!amount || isNaN(Number(amount.replace(',', '.')))) return alert('Valor inválido!');
     if (!description.trim()) return alert('Informe uma descrição!');
     
-    addMaintenanceEntry(Number(amount.replace(',', '.')), today.toISOString().split('T')[0], description);
+    addMaintenanceEntry(Number(amount.replace(',', '.')), todayStr, description);
     setIsAdding(false);
     setAmount('');
     setDescription('');
@@ -440,7 +458,8 @@ function MetasView({ onBack }: { onBack: () => void }) {
     setIsEditing(false);
   };
   
-  const monthOrders = orders.filter(o => new Date(o.date) >= startOfMonth(new Date()));
+  const currentYearMonth = format(new Date(), 'yyyy-MM');
+  const monthOrders = orders.filter(o => o.date.startsWith(currentYearMonth));
   const totalSoldMonth = monthOrders.reduce((sum, order) => sum + order.amount, 0);
 
   const goalProgress = Math.min(100, (totalSoldMonth / goals.monthlyGoal) * 100);
@@ -518,21 +537,24 @@ function ComissaoView({ onBack }: { onBack: () => void }) {
   const { goals, orders, fuelEntries, maintenanceEntries } = useStore();
   const formatCurrency = (val: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val);
 
-  const monthOrders = orders.filter(o => new Date(o.date) >= startOfMonth(new Date()));
+  const currentYearMonth = format(new Date(), 'yyyy-MM');
+  const todayStr = format(new Date(), 'yyyy-MM-dd');
+
+  const monthOrders = orders.filter(o => o.date.startsWith(currentYearMonth));
   const totalSoldMonth = monthOrders.reduce((sum, order) => sum + order.amount, 0);
   
-  const todayOrders = orders.filter(o => isSameDay(new Date(o.date), new Date()));
+  const todayOrders = orders.filter(o => o.date === todayStr);
   const totalSoldDay = todayOrders.reduce((sum, order) => sum + order.amount, 0);
 
   const monthCommission = totalSoldMonth * (goals.commissionRate / 100);
   const dayCommission = totalSoldDay * (goals.commissionRate / 100);
 
   const actualFuelExpense = fuelEntries
-    .filter(f => new Date(f.date) >= startOfMonth(new Date()))
+    .filter(f => f.date.startsWith(currentYearMonth))
     .reduce((sum, f) => sum + f.amount, 0);
 
   const actualMaintenanceExpense = maintenanceEntries
-    .filter(f => new Date(f.date) >= startOfMonth(new Date()))
+    .filter(f => f.date.startsWith(currentYearMonth))
     .reduce((sum, f) => sum + f.amount, 0);
 
   const totalExpenses = actualFuelExpense + actualMaintenanceExpense;
@@ -589,12 +611,87 @@ function ComissaoView({ onBack }: { onBack: () => void }) {
 // Configurações View
 // -----------------------------------------------------
 function ConfigView({ onBack }: { onBack: () => void }) {
-  const { goals, updateGoals, addClient, clearClients, importClients } = useStore();
+  const { 
+    goals, 
+    updateGoals, 
+    clearClients, 
+    importClients, 
+    clearOrdersFromMonth
+  } = useStore();
+
   const [formData, setFormData] = useState({
     commissionRate: goals.commissionRate.toString()
   });
+  
   const [confirmText, setConfirmText] = useState('');
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [confirmClearMonthText, setConfirmClearMonthText] = useState('');
+  const [showClearMonthConfirm, setShowClearMonthConfirm] = useState(false);
+
+  // States to monitor PWA installation status in Config view
+  const [isPwaInstalled, setIsPwaInstalled] = useState(false);
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+
+  useEffect(() => {
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || (window.navigator as any).standalone;
+    if (isStandalone || localStorage.getItem('pwa-installed') === 'true' || (window as any).isPwaInstalled) {
+      setIsPwaInstalled(true);
+    }
+    if ((window as any).pwaDeferredPrompt) {
+      setDeferredPrompt((window as any).pwaDeferredPrompt);
+    }
+
+    const handleStatusChange = () => {
+      setIsPwaInstalled(true);
+    };
+    const handlePromptReady = () => {
+      if ((window as any).pwaDeferredPrompt) {
+        setDeferredPrompt((window as any).pwaDeferredPrompt);
+      }
+    };
+
+    window.addEventListener('pwaInstallStatusChanged', handleStatusChange);
+    window.addEventListener('pwaPromptReady', handlePromptReady);
+
+    return () => {
+      window.removeEventListener('pwaInstallStatusChanged', handleStatusChange);
+      window.removeEventListener('pwaPromptReady', handlePromptReady);
+    };
+  }, []);
+
+  const handleInstallPWA = async () => {
+    const supportsPrompt = 'beforeinstallprompt' in window;
+    
+    if (!supportsPrompt) {
+      alert(
+        "Neste navegador, para instalar o aplicativo na sua tela inicial:\n\n" +
+        "1. Toque no botão de Compartilhar/Menu do navegador.\n" +
+        "2. Toque em 'Adicionar à tela de início' ou 'Instalar aplicativo'.\n" +
+        "3. Pressione Adicionar/Instalar para confirmar!"
+      );
+      return;
+    }
+
+    const promptObj = deferredPrompt || (window as any).pwaDeferredPrompt;
+
+    if (promptObj) {
+      promptObj.prompt();
+      const { outcome } = await promptObj.userChoice;
+      if (outcome === 'accepted') {
+        setDeferredPrompt(null);
+        (window as any).pwaDeferredPrompt = null;
+        setIsPwaInstalled(true);
+        (window as any).isPwaInstalled = true;
+        localStorage.setItem('pwa-installed', 'true');
+        window.dispatchEvent(new CustomEvent('pwaInstallStatusChanged'));
+      }
+    } else {
+      alert(
+        "Verificando suporte de instalação do PWA...\n\n" +
+        "O navegador suporta instalação direta! Se o prompt nativo ainda não apareceu na tela, você pode fazer a instalação tocando nos 3 pontinhos das configurações do navegador e escolhendo a opção 'Adicionar à tela inicial' ou 'Instalar aplicativo'."
+      );
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -603,6 +700,8 @@ function ConfigView({ onBack }: { onBack: () => void }) {
     });
     alert('Configurações salvas!');
   };
+
+
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -656,40 +755,6 @@ function ConfigView({ onBack }: { onBack: () => void }) {
     reader.readAsText(file);
   };
 
-  const handleImportLegacy = () => {
-    if (!window.confirm('Tem certeza que deseja importar os clientes agora? Clientes já existentes não serão apagados.')) return;
-    
-    let count = 0;
-    const lines = rawClientsData.split('\n');
-    for (const line of lines) {
-      if (!line.trim()) continue;
-      const [name, whatsapp, address] = line.split('\t');
-      if (!address) continue;
-      
-      const parts = address.split(', ');
-      let street = parts[0] || '';
-      let number = parts[1] || '';
-      let neighborhood = parts[2] || '';
-      
-      if (number.startsWith('Nº ')) {
-         number = number.substring(3).trim();
-      }
-
-      addClient({
-        name: name.trim(),
-        responsible: '',
-        whatsapp: whatsapp.trim() || '',
-        neighborhood: neighborhood.trim(),
-        street: street.trim(),
-        number: number.trim(),
-        notes: ''
-      });
-      count++;
-    }
-    
-    alert(`Importação concluída! ${count} clientes adicionados.`);
-  };
-
   const handleClearAll = () => {
     if (confirmText === 'CONFIRMAR') {
       clearClients();
@@ -701,12 +766,27 @@ function ConfigView({ onBack }: { onBack: () => void }) {
     }
   };
 
+  const handleClearMonth = () => {
+    if (confirmClearMonthText === 'LIMPAR') {
+      const yearMonth = format(new Date(), 'yyyy-MM');
+      clearOrdersFromMonth(yearMonth);
+      setShowClearMonthConfirm(false);
+      setConfirmClearMonthText('');
+      alert('Vendas do mês excluídas com sucesso.');
+    } else {
+      alert('Digite LIMPAR exatamente para prosseguir.');
+    }
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-24">
       <BackHeader title="Configurações" onBack={onBack} />
       
+      {/* Commission settings */}
       <form onSubmit={handleSubmit} className="space-y-5 bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
-        <h3 className="font-bold text-slate-800 border-b border-slate-50 pb-2 mb-2">Geral</h3>
+        <h3 className="font-bold text-slate-800 border-b border-slate-50 pb-2 mb-2 flex items-center gap-2">
+          <Settings className="w-5 h-5 text-emerald-500" /> Configurações Gerais
+        </h3>
         <div className="space-y-2">
           <label className="text-sm font-semibold text-slate-700">Percentual de Comissão (%)</label>
           <input type="number" step="0.1"
@@ -715,12 +795,15 @@ function ConfigView({ onBack }: { onBack: () => void }) {
           />
         </div>
 
-        <button type="submit" className="w-full py-4 mt-4 bg-slate-800 text-white font-semibold rounded-xl transition-all active:scale-[0.98]">
-           Salvar Alterações
+        <button type="submit" className="w-full py-4 mt-4 bg-slate-800 text-white font-semibold rounded-xl transition-all active:scale-[0.98] font-bold text-sm shadow-sm">
+           Salvar Percentual de Comissão
         </button>
       </form>
-      
+
+
+
       <div className="space-y-4">
+        {/* CSV Import */}
         <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
           <div className="flex items-center justify-between mb-4">
             <div>
@@ -737,16 +820,88 @@ function ConfigView({ onBack }: { onBack: () => void }) {
           </div>
         </div>
 
-        <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 flex items-center justify-between">
+        {/* PWA banner installation helper or already installed status */}
+        <div className="bg-blue-50/60 p-6 rounded-3xl border border-blue-100 flex items-center justify-between shadow-sm">
           <div>
-             <div className="font-bold text-slate-800">Carga Inicial</div>
-             <div className="text-xs text-slate-500">Importar lista padrão de clientes.</div>
+             <div className="font-extrabold text-blue-800 text-sm">Aplicativo Mobile</div>
+             <div className="text-xs text-blue-600/80 font-medium">
+               {isPwaInstalled ? "Aplicativo já instalado." : "Instalar sistema na tela inicial"}
+             </div>
           </div>
-          <button type="button" onClick={handleImportLegacy} className="bg-indigo-50 text-indigo-600 p-3 rounded-xl hover:bg-indigo-100 transition-colors">
-            <DownloadCloud className="w-6 h-6" />
-          </button>
+          {isPwaInstalled ? (
+            <div className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 px-3 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm">
+              <Check className="w-4 h-4 text-emerald-500 font-bold" />
+              <span>Instalado</span>
+            </div>
+          ) : (
+            <button 
+              type="button" 
+              onClick={handleInstallPWA} 
+              className="bg-blue-600 hover:bg-blue-700 active:scale-95 text-white py-2.5 px-4 rounded-xl transition-all shadow-md shadow-blue-200 flex items-center gap-2 text-xs font-bold uppercase tracking-wider cursor-pointer font-sans"
+              title="Instalar App"
+            >
+              <Download className="w-4 h-4 text-white" />
+              <span>Instalar Aplicativo</span>
+            </button>
+          )}
         </div>
 
+        {/* Wipe month's sales */}
+        <div className="bg-orange-50 p-6 rounded-3xl border border-orange-100">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+               <div className="font-bold text-orange-800">Limpar Vendas do Mês</div>
+               <div className="text-xs text-orange-500">Excluir todos os pedidos do mês atual.</div>
+            </div>
+            <button 
+              type="button" 
+              onClick={() => setShowClearMonthConfirm(true)}
+              className="bg-orange-100 text-orange-600 p-3 rounded-xl hover:bg-orange-200 transition-colors"
+            >
+              <Trash2 className="w-6 h-6" />
+            </button>
+          </div>
+
+          <AnimatePresence>
+            {showClearMonthConfirm && (
+              <motion.div 
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                className="overflow-hidden space-y-3"
+              >
+                <div className="text-xs font-bold text-orange-600 uppercase mb-1">Digite LIMPAR para excluir:</div>
+                <div className="flex gap-2">
+                  <input 
+                    autoFocus
+                    type="text"
+                    className="flex-1 px-4 py-2 rounded-xl border border-orange-200 outline-none focus:ring-2 focus:ring-orange-500 bg-white"
+                    placeholder="LIMPAR"
+                    value={confirmClearMonthText}
+                    onChange={e => setConfirmClearMonthText(e.target.value)}
+                  />
+                  <button 
+                    type="button"
+                    onClick={handleClearMonth}
+                    disabled={confirmClearMonthText !== 'LIMPAR'}
+                    className="px-4 py-2 bg-orange-600 text-white font-bold rounded-xl disabled:opacity-50"
+                  >
+                    Excluir
+                  </button>
+                  <button 
+                    type="button"
+                    onClick={() => { setShowClearMonthConfirm(false); setConfirmClearMonthText(''); }}
+                    className="px-4 py-2 bg-slate-200 text-slate-600 font-bold rounded-xl"
+                  >
+                    X
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* Dangerous clear database */}
         <div className="bg-rose-50 p-6 rounded-3xl border border-rose-100">
           <div className="flex items-center justify-between mb-4">
             <div>

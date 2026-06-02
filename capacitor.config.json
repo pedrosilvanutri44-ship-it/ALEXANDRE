@@ -1,0 +1,6 @@
+{
+  "appId": "com.rotas.vendedores",
+  "appName": "Rotas Mobile",
+  "webDir": "dist",
+  "bundledWebRuntime": false
+}

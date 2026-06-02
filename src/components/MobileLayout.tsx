@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { LayoutDashboard, Calendar, Users, ShoppingCart, MenuIcon } from 'lucide-react';
+import { LayoutDashboard, Calendar, Users, ShoppingCart, MenuIcon, LogOut } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -9,9 +9,10 @@ interface MobileLayoutProps {
   children: ReactNode;
   activeTab: Tab;
   onTabChange: (tab: Tab) => void;
+  onLogout?: () => void;
 }
 
-export function MobileLayout({ children, activeTab, onTabChange }: MobileLayoutProps) {
+export function MobileLayout({ children, activeTab, onTabChange, onLogout }: MobileLayoutProps) {
   const tabs = [
     { id: 'dashboard', icon: LayoutDashboard, label: 'Resumo' },
     { id: 'agenda', icon: Calendar, label: 'Agenda' },
@@ -23,8 +24,19 @@ export function MobileLayout({ children, activeTab, onTabChange }: MobileLayoutP
   return (
     <div className="flex flex-col h-screen bg-gray-50 text-slate-800 overflow-hidden font-sans">
       {/* Top Header */}
-      <header className="bg-[#0f172a] text-white p-4 shadow-md z-10 flex-shrink-0">
-        <h1 className="text-xl font-bold tracking-tight">ALEXANDRE <span className="text-emerald-400">2'MS</span></h1>
+      <header className="bg-[#0f172a] text-white p-4 shadow-md z-10 flex-shrink-0 flex items-center justify-between">
+        <h1 className="text-xl font-bold tracking-tight">2'MS <span className="text-emerald-400">EMBALAGENS</span></h1>
+        {onLogout && (
+          <button 
+            type="button"
+            onClick={onLogout}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-rose-950/40 hover:text-rose-400 border border-slate-700/50 hover:border-rose-900/40 text-xs font-bold transition-all active:scale-95 cursor-pointer text-slate-300"
+            title="Sair do aplicativo"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Sair</span>
+          </button>
+        )}
       </header>
 
       {/* Main Content Area */}

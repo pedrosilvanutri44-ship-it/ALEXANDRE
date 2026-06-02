@@ -1,0 +1,10 @@
+name = "minha-agenda-vendas"
+pages_build_output_dir = "dist"
+
+[vars]
+# Add environment variables here
+NODE_VERSION = "20"
+
+[[routes]]
+pattern = "/*"
+zone_name = ""
